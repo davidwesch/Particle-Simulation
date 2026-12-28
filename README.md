@@ -9,6 +9,38 @@ Built with C++17, SDL2, OpenGL 4.3 compute shaders and Dear ImGui.
 
 This project was fully written by Mimo V2.6 Flash by Xiaomi in OpenCode.
 
+![Particle Simulation](docs/overview.jpg)
+
+## Highlights
+
+- **Rule matrix** — every species pair has its own strength (`-1` push … `+1`
+  pull) and interaction radius. Rules start out random and can be re-rolled,
+  symmetrised, zeroed or replaced with one of five presets at any time.
+- **Species that grow cleanly** — adding a species keeps the rules you already
+  have and generates random ones for every new row and column, never blanks.
+- **Fully GPU-resident physics** — positions, velocities, the spatial grid and
+  the force pass all live in shader storage buffers. The CPU never reads
+  positions back, so there is no PCIe round-trip in the frame loop.
+- **Canvas and boundaries** — set the width and height of the world, and choose
+  whether a particle leaving one edge wraps to the opposite side or bounces
+  back.
+- **Camera** — wheel to zoom (anchored on the cursor), middle-button drag to
+  pan, *Recenter view* to reset.
+- **Live instrumentation** — neighbour tests per frame in the header, so you
+  can see what a rule change costs before the frame rate tells you.
+
+## Screenshots
+
+**Editing rules** — click any cell in the `N x N` matrix, then drag the
+Strength and Radius sliders underneath. Green attracts, red repels, grey is
+neutral.
+
+![Rule matrix](docs/rules.jpg)
+
+**Full screen** — `H` hides the panel for a clean view of the field.
+
+![Full screen](docs/fullscreen.jpg)
+
 ## Build
 
 ```bash
@@ -25,22 +57,14 @@ Dependencies: `cmake`, `g++`, `libsdl2-dev` (via pkg-config). Dear ImGui and
 
 The panel on the left is the whole control surface:
 
-- **Population** — particle count (log slider, applied when you release it),
-  respawn, and the number of species (2-8). Growing the species count keeps
-  the rules you already have and generates **random rules** for every newly
-  added row and column, so the matrix is never left with blanks.
-- **Canvas** — the simulation's width and height, what happens at the edge
-  (**Wrap around** sends a particle out one side and in the other, **Repel
-  (bounce)** reflects it back), and a *Recenter view* button for the camera.
-- **Rules** — the `N x N` matrix. Row is the species that *feels* the force,
-  column is the neighbour. Green cells attract, red cells push apart, grey is
-  neutral. Click a cell to select it, then edit **Strength** (`-1..+1`) and
-  **Radius** (`10..600`) with the sliders underneath. Hover for a tooltip.
-  *Randomize*, *Symmetrize*, *Zero* and the five presets fill the whole matrix
-  at once.
-- **Physics** — force scale, core separation, damping, speed limit, time scale.
-- **Visuals** — trail length, exposure, point size.
-- **Controls** — the brush radius slider plus the mouse/keyboard reference.
+| Section | What it controls |
+|---|---|
+| **Population** | particle count (log slider, applied when you release it), respawn, doubling, species count (2-8) |
+| **Canvas** | world width and height, edge behaviour (`Wrap around` / `Repel (bounce)`), recenter view |
+| **Rules** | the `N x N` matrix, per-pair Strength and Radius, presets, symmetrise, randomise, zero |
+| **Physics** | force scale, core separation, damping, speed limit, time scale, edge wrap, pair counting |
+| **Visuals** | trail length, exposure, point size, stats overlay |
+| **Controls** | brush radius plus the mouse/keyboard reference |
 
 ### Mouse
 
@@ -51,12 +75,20 @@ The panel on the left is the whole control surface:
 | Mouse wheel over the view | zoom the camera in/out, anchored on the cursor |
 | Mouse wheel over the panel | scroll the panel |
 | Middle-button drag | pan the camera |
-| Brush radius | slider in **Controls**; the circle drawn round the cursor shows it live |
+| Slider in **Controls** | brush radius — the circle drawn round the cursor shows it live |
 
 ### Keys
 
-`Space` pause · `R` randomize rules · `N` respawn · `T` trails on/off ·
-`H` hide the panel · `F` fullscreen · `1`-`5` presets · `Esc` quit
+| Key | Action |
+|---|---|
+| `Space` | pause / resume |
+| `R` | randomise all rules |
+| `N` | respawn the population |
+| `T` | toggle trails |
+| `H` | hide / show the panel |
+| `F` | fullscreen |
+| `1`–`5` | apply preset |
+| `Esc` | quit |
 
 Shortcuts are only swallowed while a widget is actively being edited, so they
 keep working after you have clicked around the panel.
@@ -68,29 +100,52 @@ The force pass runs entirely on the GPU. Each step rebuilds a uniform grid as
 intrusive linked lists, so neighbour lookups stream sequentially instead of
 chasing pointers through memory — this is what keeps large populations fast.
 
-Measured on an RTX 3060 Ti, 1920x1080 world, default rule radii:
+Measured on an RTX 3060 Ti at 1920×1080, vsync off, seed 1:
 
 | Particles | Frame time | FPS |
 |----------:|-----------:|----:|
-| 40 000    | 0.9 ms     | 1160 |
-| 100 000   | 2.7 ms     | 375 |
-| **150 000 (default)** | **5.6 ms** | **180** |
-| 200 000   | 9.9 ms     | 100 |
-| 300 000   | 24 ms      | 41 |
-| 500 000   | 83 ms      | 12 |
+| 40 000    | 0.9 ms     | 1107 |
+| 100 000   | 2.8 ms     | 355 |
+| **150 000 (default)** | **6.6 ms** | **153** |
+| 200 000   | 11 ms      | 92 |
+| 300 000   | 28 ms      | 36 |
+| 500 000   | 80 ms      | 13 |
 
-Pairwise interaction is inherently `O(n²)` at fixed world size and fixed
+Rendering is negligible — with the simulation paused a whole frame costs under
+a millisecond even at 400k particles, so the force pass is the only thing that
+scales.
+
+Pairwise interaction is inherently `O(n²)` at a fixed world size and fixed
 interaction radius, so cost grows quadratically past ~250k particles — no data
 structure removes that, only a smaller radius does. If the panel turns orange,
 lower the particle count or shrink a rule radius; both change the same quantity
 (neighbour tests per frame, shown live in the header).
 
 For reference, the linked-list grid this replaced measured **32 ms at 100k**
-particles — the sorted-range rebuild is ~12x faster at that size.
+particles — the sorted-range rebuild is roughly an order of magnitude faster at
+that size.
 
 Point size and per-frame emission are derived from the population and trail
 decay respectively, so the image keeps the same density and brightness whether
 there are 40k or 400k particles, and long trails no longer blow out to white.
+
+## Layout
+
+```
+src/
+  main.cpp         window, GL context, input, frame loop, test hooks
+  sim.{h,cpp}      GPU particle world: buffers, grid rebuild, physics dispatch
+  shaders.h        all GLSL, inline so there are no runtime data files
+  render.{h,cpp}   trail buffer, tonemap present pass, point pass
+  ui.{h,cpp}       ImGui control panel and stats overlay
+  gl_api.*         hand-rolled loader for the ~70 GL entry points used
+  gl_util.*        shader compilation and uniform helpers
+docs/              screenshots used in this README
+third_party/       imgui, stb_image_write
+```
+
+See [`DESIGN.md`](DESIGN.md) for the architecture notes, including why the grid
+is rebuilt as sorted ranges every frame instead of linked lists.
 
 ## Environment variables (for testing)
 
@@ -110,29 +165,11 @@ there are 40k or 400k particles, and long trails no longer blow out to white.
 PS_BENCH=1 PS_FRAMES=500 PS_COUNT=200000 ./build/particle_simulation
 ```
 
-## Layout
-
-```
-src/
-  main.cpp      window, GL context, input, frame loop, test hooks
-  sim.{h,cpp}   GPU particle world: buffers, grid rebuild, physics dispatch
-  shaders.h     all GLSL, inline so there are no runtime data files
-  render.{h,cpp}   trail buffer, tonemap present pass, point pass
-  ui.{h,cpp}    ImGui control panel and stats overlay
-  gl_api.*      hand-rolled loader for the ~70 GL entry points used
-  gl_util.*     shader compilation and uniform helpers
-third_party/    imgui, stb_image_write
-```
-
-See `DESIGN.md` for the architecture notes, including why the grid is
-rebuilt as sorted ranges every frame instead of linked lists.
-
 ## Usage of AI
 
 This project was completely vibecoded using Mimo V2.6 Flash by Xiaomi in
 OpenCode. I have not reviewed the generated code. It may contain bugs or
 security issues, so review and test it before relying on it.
-
 
 ## License
 

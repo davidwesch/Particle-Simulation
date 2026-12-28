@@ -128,7 +128,6 @@ int main(int /*argc*/, char** /*argv*/) {
     double minMs = 1e9;
     double maxMs = 0.0;
     double totalPairTests = 0.0;
-    float fpsEma = 60.0f;
     float msEma = 16.7f;
     bool running = true;
     int frame = 0;
@@ -206,10 +205,11 @@ int main(int /*argc*/, char** /*argv*/) {
         if (!(dt > 0.0f) || dt > 0.25f) dt = 1.0f / 60.0f;
 
         // ---- live readouts for the HUD -----------------------------------
-        fpsEma  = fpsEma * 0.90f + (1.0f / dt) * 0.10f;
-        msEma   = msEma * 0.90f + dt * 1000.0f * 0.10f;
-        s.fps       = fpsEma;
-        s.frameMs   = msEma;
+        // One EMA, then derive fps from it: tracking 1/dt and dt separately
+        // makes the two readouts disagree whenever frame times vary.
+        msEma    = msEma * 0.90f + dt * 1000.0f * 0.10f;
+        s.frameMs = msEma;
+        s.fps     = msEma > 0.0f ? 1000.0f / msEma : 0.0f;
         s.pairTests = sim.pairTests();
 
         // ---- apply one-shot actions queued by the UI ----------------------

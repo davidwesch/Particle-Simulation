@@ -161,9 +161,12 @@ void Renderer::render(const Viewport& vp, const RenderParams& p,
         // Keep screen coverage constant as the population changes: a point
         // scale of `s` at 100k particles becomes s*sqrt(100k/n) elsewhere.
         // Constant screen coverage: pointScale is the size at 50k particles.
+        // The zoom term magnifies the sprite with the camera, so moving closer
+        // shows bigger, brighter dots instead of a thinner cloud.
         const float autoScale =
             std::sqrt(50000.0f / std::max(static_cast<float>(count), 1.0f));
-        const float size = std::max(1.0f, p.pointScale * autoScale);
+        const float size = std::max(
+            1.0f, p.pointScale * autoScale * std::max(vp.zoom, 0.25f));
         // Deposit (1 - fade) each frame so a stationary pixel settles at
         // `kEmission` regardless of how long the trails are; without this the
         // decay buffer would multiply long trails by 1/(1-fade).
