@@ -1,0 +1,20 @@
+# CMake build output
+/build/
+/cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+
+# Compiled artifacts
+*.o
+*.a
+*.so
+
+# Dear ImGui runtime layout
+/imgui.ini
+
+# Local editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
