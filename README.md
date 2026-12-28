@@ -7,6 +7,8 @@ crystals, magnets and swarms all fall out of the same code path.
 
 Built with C++17, SDL2, OpenGL 4.3 compute shaders and Dear ImGui.
 
+This project was fully written by Mimo V2.6 Flash by Xiaomi in OpenCode.
+
 ## Build
 
 ```bash
@@ -124,3 +126,16 @@ third_party/    imgui, stb_image_write
 
 See `DESIGN.md` for the architecture notes, including why the grid is
 rebuilt as sorted ranges every frame instead of linked lists.
+
+## Usage of AI
+
+This project was completely vibecoded using Mimo V2.6 Flash by Xiaomi in
+OpenCode. I have not reviewed the generated code. It may contain bugs or
+security issues, so review and test it before relying on it.
+
+
+## License
+
+The project's original code is licensed under the MIT License; see
+[`LICENSE`](./LICENSE). Third-party components under `third_party/` retain
+their respective licenses.
